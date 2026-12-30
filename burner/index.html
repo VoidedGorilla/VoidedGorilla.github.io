@@ -8,17 +8,19 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
   <style>
-    body { font-family: sans-serif; transition: 0.3s; margin: 0; padding: 15px; overflow: hidden; height: 100vh; background: #121212; color: #eee; }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+    body { font-family: sans-serif; transition: 0.3s; padding: 15px; height: 100vh; height: 100dvh; background: #121212; color: #eee; }
     .btn { padding: 10px; border-radius: 8px; border: none; cursor: pointer; font-weight: bold; }
     .bubble { padding: 10px; border-radius: 15px; margin-bottom: 8px; max-width: 85%; word-wrap: break-word; position: relative; }
-    
+
     .theme-dark { background: #121212; color: #eee; }
     .theme-matrix { background: #001a00; color: #00ff00; }
     .theme-vapor { background: #2b0031; color: #ff00ff; }
     .theme-red { background: #2e0000; color: #ff4d4d; }
-    
+
     input[type="text"], input[type="password"] { background: #333; color: white; border: none; border-radius: 8px; padding: 10px; }
-    
+
     /* SIDEBAR CSS */
     #sidebar-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 100; }
     #sidebar { position: fixed; top: 0; left: -260px; width: 260px; height: 100%; background: #1a1a1a; z-index: 101; transition: left 0.3s ease; box-shadow: 2px 0 10px rgba(0,0,0,0.5); display: flex; flex-direction: column; overflow-y: auto; }
@@ -27,48 +29,50 @@
     .sidebar-item { padding: 15px 20px; color: white; cursor: pointer; border-bottom: 1px solid #222; display: flex; align-items: center; font-weight: bold; transition: 0.2s; }
     .sidebar-item:active { background: #333; }
     .sidebar-item.spy-mode { color: #ff4d4d; font-style: italic; }
-    
+
     /* Layout Wrapper */
-    #chat-container-wrapper { display: flex; flex-direction: column; height: 75vh; position: relative; transition: 0.3s; margin-top: 10px; }
-    #chat-box { flex-grow: 1; overflow-y: scroll; display: flex; flex-direction: column; padding: 10px; border-radius: 10px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); }
-    
+    #chat-screen { display: none; flex-direction: column; height: 100%; }
+    #chat-container-wrapper { display: flex; flex-direction: column; flex: 1; min-height: 0; position: relative; transition: 0.3s; margin-top: 6px; }
+    #chat-box { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 10px; border-radius: 10px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); }
+
     /* Video UI */
-    #video-container { display: none; height: 100%; position: relative; background: #000; z-index: 50; border-radius: 10px; overflow: hidden; margin-bottom: 10px; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.2); transition: 0.3s; }
+    #video-container { display: none; flex: 1; height: 100%; position: relative; background: #000; z-index: 50; border-radius: 10px; overflow: hidden; margin-bottom: 0; border: 1px solid rgba(255,255,255,0.2); transition: 0.3s; }
     #remoteVideo { width: 100%; height: 100%; object-fit: cover; z-index: 48; position: relative; }
     #video-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 49; cursor: pointer; }
     #localVideo { width: 25%; max-width: 100px; position: absolute; bottom: 10px; right: 10px; border-radius: 8px; border: 2px solid white; object-fit: cover; transform: scaleX(-1); transition: 0.3s; z-index: 52; }
-    
+
     /* Call Controls Bar */
     #call-controls { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; background: rgba(0,0,0,0.6); padding: 8px 12px; border-radius: 20px; z-index: 51; align-items: center; transition: 0.3s; width: 90%; max-width: 400px; }
     .ctrl-icon { background: #444; color: white; border: none; border-radius: 50%; width: 40px; height: 40px; font-size: 1.1em; cursor: pointer; display: flex; justify-content: center; align-items: center; transition: 0.2s; flex-shrink: 0; }
     .ctrl-icon.off { background: #dc3545; }
     #hangup-btn { background: #dc3545; color: white; padding: 0 15px; height: 40px; border-radius: 30px; font-weight: bold; border: none; cursor: pointer; font-size: 0.8em; flex-shrink: 0; }
-    
-    .typing-text { font-size: 0.75em; opacity: 0.7; font-style: italic; margin-top: 5px; display: none; word-wrap: break-word; }
+
+    .typing-text { font-size: 0.75em; opacity: 0.7; font-style: italic; margin-top: 5px; display: none; word-wrap: break-word; flex-shrink: 0; }
 
     /* Drop-up Menu CSS */
-    #attach-menu { display: none; position: absolute; bottom: 65px; left: 0; background: #222; border-radius: 12px; flex-direction: column; overflow: hidden; box-shadow: 0 5px 20px rgba(0,0,0,0.8); z-index: 60; border: 1px solid #444; min-width: 180px; }
+    #attach-menu { display: none; position: absolute; bottom: 55px; left: 0; background: #222; border-radius: 12px; flex-direction: column; overflow: hidden; box-shadow: 0 5px 20px rgba(0,0,0,0.8); z-index: 60; border: 1px solid #444; min-width: 180px; }
     .attach-option { padding: 15px 20px; color: white; cursor: pointer; border-bottom: 1px solid #333; display: flex; align-items: center; font-size: 0.95em; font-weight: bold; }
     .attach-option:active { background: #444; }
   </style>
 </head>
 <body class="theme-dark" id="main-body">
 
-  <div id="login-screen" style="text-align: center; margin-top: 25%;">
+  <div id="login-screen" style="text-align: center; margin-top: 20vh;">
     <h1 style="letter-spacing: 2px;">NETWORK ACCESS</h1>
-    <input type="text" id="userInput" placeholder="Username..." style="width: 70%; text-align: center; font-size: 1.2em; margin-bottom: 10px;">
-    <input type="password" id="passInput" placeholder="Password..." style="width: 70%; text-align: center; font-size: 1.2em;">
+    <input type="text" id="userInput" placeholder="Username..." style="width: 70%; max-width: 320px; text-align: center; font-size: 1.2em; margin-bottom: 10px;">
+    <br>
+    <input type="password" id="passInput" placeholder="Password..." style="width: 70%; max-width: 320px; text-align: center; font-size: 1.2em;">
     <br><br>
-    <button class="btn" onclick="checkPassword()" style="background: #444; color: white; width: 50%; padding: 15px;">LOGIN</button>
+    <button class="btn" onclick="checkPassword()" style="background: #444; color: white; width: 50%; max-width: 240px; padding: 15px;">LOGIN</button>
   </div>
 
-  <div id="sidebar-overlay" onclick="toggleSidebar()"></div>
+  <div id="sidebar-overlay" onclick="closeSidebar()"></div>
   <div id="sidebar">
     <div class="sidebar-header">
       <span>Navigation</span>
-      <button onclick="toggleSidebar()" style="background: none; border: none; color: white; font-size: 1.5em; cursor: pointer;">×</button>
+      <button onclick="closeSidebar()" style="background: none; border: none; color: white; font-size: 1.5em; cursor: pointer;">×</button>
     </div>
-    
+
     <div class="sidebar-category">Profile</div>
     <div class="sidebar-item" style="justify-content: space-between;">
       <span>🎨 Name Color</span>
@@ -77,7 +81,7 @@
 
     <div class="sidebar-category">Public</div>
     <div class="sidebar-item" onclick="joinRoom('global', '🌍 Global Chat')">🌍 Global Chat</div>
-    
+
     <div class="sidebar-category">Direct Messages</div>
     <div id="user-list"></div>
 
@@ -93,22 +97,21 @@
     </div>
   </div>
 
-  <div id="chat-screen" style="display: none;">
-    
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+  <div id="chat-screen">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-shrink: 0;">
       <div style="display: flex; align-items: center;">
-        <button class="btn" onclick="toggleSidebar()" style="background: #333; color: white; padding: 8px 12px; margin-right: 15px; font-size: 1.2em;">☰</button>
-        <h3 id="current-room-title" style="margin: 0; font-size: 1.2em;">🌍 Global Chat</h3>
+        <button class="btn" onclick="toggleSidebar()" style="background: #333; color: white; padding: 8px 12px; margin-right: 12px; font-size: 1.2em;">☰</button>
+        <h3 id="current-room-title" style="margin: 0; font-size: 1.15em;">🌍 Global Chat</h3>
       </div>
       <div style="display: flex; align-items: center;">
-        <label style="color: white; font-size: 0.75em; display: flex; align-items: center; margin-right: 15px; cursor: pointer;">
+        <label style="color: white; font-size: 0.75em; display: flex; align-items: center; margin-right: 12px; cursor: pointer;">
           <input type="checkbox" id="blur-toggle" onchange="toggleGlobalBlur()" style="margin-right: 5px;"> Blur Images
         </label>
-        <button id="call-init-btn" class="btn" onclick="startCall()" style="background: #28a745; color: white; padding: 5px 15px;">📞</button>
+        <button id="call-init-btn" class="btn" onclick="startCall()" style="background: #28a745; color: white; padding: 6px 14px;">📞</button>
       </div>
     </div>
-    
-    <div id="status-indicator" style="font-size: 0.75em; opacity: 0.7; margin-bottom: 10px;">Connected.</div>
+
+    <div id="status-indicator" style="font-size: 0.75em; opacity: 0.7; margin-bottom: 6px; flex-shrink: 0;">Connected.</div>
 
     <div id="chat-container-wrapper">
       <div id="video-container">
@@ -130,23 +133,23 @@
 
     <div id="typing-indicator" class="typing-text">Someone is typing...</div>
 
-    <div id="input-area" style="display: flex; margin-top: 10px; align-items: center; position: relative;">
+    <div id="input-area" style="display: flex; margin-top: 10px; align-items: center; position: relative; flex-shrink: 0;">
       <div id="attach-menu">
         <label class="attach-option" style="color: #4da6ff;">📷 Photo <input type="file" accept="image/*" capture="environment" style="display: none;" onchange="previewImage(this)"></label>
         <label class="attach-option" style="color: #ffcc00;">🎤 Voice <input type="file" accept="audio/*" capture="microphone" style="display: none;" onchange="previewAudio(this)"></label>
         <label class="attach-option" style="color: #ff4d4d;">📁 Media <input type="file" accept="image/*,audio/*,video/*" style="display: none;" onchange="previewMedia(this)"></label>
         <div class="attach-option" style="color: #28a745;" onclick="sendLocation()">📍 Location</div>
       </div>
-      <button class="btn" onclick="toggleAttachMenu()" style="background: #444; color: white; width: 45px; height: 45px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5em; padding-bottom: 4px; margin-right: 8px;">+</button>
-      <input type="text" id="msgInput" placeholder="Message..." style="flex-grow: 1; margin-right: 8px; padding: 12px; font-size: 1em;">
-      <button class="btn" onclick="sendText()" style="background: #007bff; color: white; padding: 0 20px; height: 45px; border-radius: 20px;">SEND</button>
+      <button class="btn" onclick="toggleAttachMenu()" style="background: #444; color: white; width: 45px; height: 45px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5em; padding-bottom: 4px; margin-right: 8px; flex-shrink: 0;">+</button>
+      <input type="text" id="msgInput" placeholder="Message..." style="flex-grow: 1; min-width: 0; margin-right: 8px; padding: 12px; font-size: 1em;">
+      <button class="btn" onclick="sendText()" style="background: #007bff; color: white; padding: 0 20px; height: 45px; border-radius: 20px; flex-shrink: 0;">SEND</button>
     </div>
 
-    <button id="nuke-btn" class="btn" onclick="nukeChat()" style="display: none; background: #900; color: white; width: 100%; margin-top: 15px; font-size: 0.7em; opacity: 0.5;">NUKE CHAT</button>
+    <button id="nuke-btn" class="btn" onclick="nukeChat()" style="display: none; background: #900; color: white; width: 100%; margin-top: 8px; font-size: 0.7em; opacity: 0.6; flex-shrink: 0;">NUKE CHAT</button>
   </div>
 
   <div id="context-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 200; align-items: flex-end; justify-content: center;" onclick="if(event.target===this) closeMenu()">
-    <div style="background: #222; width: 100%; padding: 20px; border-top-left-radius: 20px; border-top-right-radius: 20px; box-sizing: border-box; text-align: center;">
+    <div style="background: #222; width: 100%; padding: 20px; border-top-left-radius: 20px; border-top-right-radius: 20px; text-align: center;">
       <div style="width: 40px; height: 5px; background: #555; border-radius: 5px; margin: 0 auto 15px auto;"></div>
       <button class="btn" style="width:100%; background: #333; color: white; margin-bottom: 10px; padding: 15px;" onclick="copyMessage()">📋 Copy Text</button>
       <button class="btn" id="delete-everyone-btn" style="width:100%; background: #dc3545; color: white; margin-bottom: 10px; padding: 15px;" onclick="deleteForEveryone()">🗑️ Delete Message</button>
@@ -156,8 +159,8 @@
 
   <div id="register-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 200; flex-direction: column; align-items: center; justify-content: center;">
     <h2 style="color: white; margin-bottom: 20px;">Register New User</h2>
-    <input type="text" id="newUsername" placeholder="New Username" style="margin-bottom: 15px; width: 70%; text-align: center; padding: 15px; font-size: 1.1em; border-radius: 8px; border: none;">
-    <input type="text" id="newPassword" placeholder="New Password" style="margin-bottom: 25px; width: 70%; text-align: center; padding: 15px; font-size: 1.1em; border-radius: 8px; border: none;">
+    <input type="text" id="newUsername" placeholder="New Username" style="margin-bottom: 15px; width: 70%; max-width: 320px; text-align: center; padding: 15px; font-size: 1.1em; border-radius: 8px; border: none;">
+    <input type="text" id="newPassword" placeholder="New Password" style="margin-bottom: 25px; width: 70%; max-width: 320px; text-align: center; padding: 15px; font-size: 1.1em; border-radius: 8px; border: none;">
     <div style="display: flex;">
       <button class="btn" onclick="closeRegisterModal()" style="background: #555; color: white; padding: 15px 25px; margin-right: 20px;">CANCEL</button>
       <button class="btn" onclick="registerUser()" style="background: #007bff; color: white; padding: 15px 30px;">CREATE</button>
@@ -166,11 +169,11 @@
 
   <div id="manage-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 200; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 10vh;">
     <h2 style="color: white; margin-bottom: 20px;">Manage Network Users</h2>
-    <div id="manage-user-list" style="width: 85%; max-height: 60vh; overflow-y: auto; margin-bottom: 20px;"></div>
+    <div id="manage-user-list" style="width: 85%; max-width: 480px; max-height: 60vh; overflow-y: auto; margin-bottom: 20px;"></div>
     <button class="btn" onclick="closeManageUsersModal()" style="background: #555; color: white; padding: 15px 40px;">CLOSE</button>
   </div>
 
-  <div id="preview-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 100; flex-direction: column; align-items: center; justify-content: center;">
+  <div id="preview-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 150; flex-direction: column; align-items: center; justify-content: center;">
     <h3 style="color: white;">Confirm Image?</h3>
     <img id="img-preview" style="max-width: 85%; max-height: 60%; border-radius: 10px; border: 2px solid white;">
     <div style="margin-top: 25px; display: flex;">
@@ -179,16 +182,16 @@
     </div>
   </div>
 
-  <div id="audio-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 100; flex-direction: column; align-items: center; justify-content: center;">
+  <div id="audio-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 150; flex-direction: column; align-items: center; justify-content: center;">
     <h3 style="color: white;">Confirm Voice Note?</h3>
-    <audio id="audio-preview" controls style="width: 80%; margin-bottom: 20px;"></audio>
+    <audio id="audio-preview" controls style="width: 80%; max-width: 400px; margin-bottom: 20px;"></audio>
     <div style="display: flex;">
       <button class="btn" onclick="closeAudioPreview()" style="background: #555; color: white; padding: 15px 25px; margin-right: 20px;">CANCEL</button>
       <button class="btn" onclick="confirmAudioSend()" style="background: #28a745; color: white; padding: 15px 30px;">SEND</button>
     </div>
   </div>
 
-  <div id="video-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 100; flex-direction: column; align-items: center; justify-content: center;">
+  <div id="video-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 150; flex-direction: column; align-items: center; justify-content: center;">
     <h3 style="color: white;">Confirm Video?</h3>
     <video id="video-preview" controls style="max-width: 85%; max-height: 60%; border-radius: 10px; border: 2px solid white; margin-bottom: 20px;"></video>
     <div style="display: flex;">
@@ -197,7 +200,7 @@
     </div>
   </div>
 
-  <div id="incoming-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 100; flex-direction: column; align-items: center; justify-content: center;">
+  <div id="incoming-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 150; flex-direction: column; align-items: center; justify-content: center;">
     <h2 style="color: white; margin-bottom: 30px;">Incoming Call...</h2>
     <div style="display: flex;">
       <button class="btn" onclick="endCall(true)" style="background: #dc3545; color: white; padding: 15px 30px; margin-right: 20px; border-radius: 30px;">DECLINE</button>
@@ -218,105 +221,224 @@
 
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
-    
+
     // Core App State
     let currentUser = "";
-    let currentRoom = "global";
+    let currentRoom = "";
     let isSpying = false;
-    let userColors = {}; 
-    
+    let userColors = {};
+
     // Status & Listeners
     let targetUser = "";
     let targetUserLastActive = 0;
-    
-    // STRICT LISTENER MANAGEMENT
+
     let activeQuery = null;
-    let activeRemoveQuery = null;
-    let typingListener = null;
+    let activeAddCallback = null;
+    let activeRemoveRef = null;
+    let activeRemoveCallback = null;
+    let typingRef = null;
+    let typingCallback = null;
+    let typingTimeout = null;
     let statusRef = null;
     let statusCallback = null;
-    let callListener = null;
-    
+    let callRef = null;
+    let callCallback = null;
+
+    let callAnswerRef = null;
+    let callAnswerCallback = null;
+    let remoteCandidatesRef = null;
+    let remoteCandidatesCallback = null;
+    let pendingIceCandidates = [];
+
     let activeMsgKey = null;
     let activeMsgText = "";
-    
-    let pendingImg = null; let pendingAudio = null; let pendingVideo = null;
-    let appLoadTime = Date.now(); 
+
+    let pendingImg = null;
+    let pendingAudio = null;
+    let pendingVideo = null;
     let isFetchingLocation = false;
+    let sidebarInitialized = false;
 
     // WebRTC State
     const servers = { iceServers: [{ urls: ['stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] }] };
-    let pc = null; let localStream = null; let remoteStream = null; let isCaller = false; 
-    let isMicOff = false; let isCamOff = false; let isDeafened = false; let isLocalPreviewHidden = false;
-    let controlsVisible = true; let isChatVisibleInCall = false; let currentFacingMode = "user";
+    let pc = null;
+    let localStream = null;
+    let remoteStream = null;
+    let isCaller = false;
+    let isMicOff = false;
+    let isCamOff = false;
+    let isDeafened = false;
+    let isLocalPreviewHidden = false;
+    let controlsVisible = true;
+    let isChatVisibleInCall = false;
+    let currentFacingMode = "user";
     let attachMenuVisible = false;
 
-    async function sha256Hex(str) {
-      const data = new TextEncoder().encode(str);
-      const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-      return Array.from(new Uint8Array(hashBuffer))
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
+    const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
+
+    function isValidUsername(name) {
+      return name.length >= 2 && !/[.#$\[\]\/]/.test(name);
     }
 
-    // --- LOGIN LOGIC (SHA-256 HASHING; CLIENT-SIDE ONLY) ---
+    // Pure-JS SHA-256 fallback for HTTP, file://, and older browsers
+    function sha256Fallback(str) {
+      const utf8 = unescape(encodeURIComponent(str));
+      const bytes = [];
+      for (let i = 0; i < utf8.length; i++) bytes.push(utf8.charCodeAt(i));
+      const bitLen = bytes.length * 8;
+      bytes.push(0x80);
+      while ((bytes.length % 64) !== 56) bytes.push(0);
+      const highBits = Math.floor(bitLen / 0x100000000);
+      const lowBits = bitLen >>> 0;
+      bytes.push((highBits >>> 24) & 0xff, (highBits >>> 16) & 0xff, (highBits >>> 8) & 0xff, highBits & 0xff);
+      bytes.push((lowBits >>> 24) & 0xff, (lowBits >>> 16) & 0xff, (lowBits >>> 8) & 0xff, lowBits & 0xff);
+
+      const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+      const K = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+      ];
+      function rotr(n, x) { return (x >>> n) | (x << (32 - n)); }
+
+      const w = new Array(64);
+      for (let offset = 0; offset < bytes.length; offset += 64) {
+        for (let i = 0; i < 16; i++) {
+          w[i] = ((bytes[offset + i * 4] << 24) | (bytes[offset + i * 4 + 1] << 16) |
+                  (bytes[offset + i * 4 + 2] << 8) | bytes[offset + i * 4 + 3]) | 0;
+        }
+        for (let i = 16; i < 64; i++) {
+          const s0 = rotr(7, w[i - 15]) ^ rotr(18, w[i - 15]) ^ (w[i - 15] >>> 3);
+          const s1 = rotr(17, w[i - 2]) ^ rotr(19, w[i - 2]) ^ (w[i - 2] >>> 10);
+          w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+        }
+        let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+        for (let i = 0; i < 64; i++) {
+          const S1 = rotr(6, e) ^ rotr(11, e) ^ rotr(25, e);
+          const ch = (e & f) ^ ((~e) & g);
+          const temp1 = (h + S1 + ch + K[i] + w[i]) | 0;
+          const S0 = rotr(2, a) ^ rotr(13, a) ^ rotr(22, a);
+          const maj = (a & b) ^ (a & c) ^ (b & c);
+          const temp2 = (S0 + maj) | 0;
+          h = g; g = f; f = e; e = (d + temp1) | 0; d = c; c = b; b = a; a = (temp1 + temp2) | 0;
+        }
+        H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+        H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+      }
+      return H.map(function(v) { return ("00000000" + (v >>> 0).toString(16)).slice(-8); }).join("");
+    }
+
+    async function sha256Hex(str) {
+      if (window.crypto && window.crypto.subtle && typeof TextEncoder !== "undefined") {
+        try {
+          const data = new TextEncoder().encode(str);
+          const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+          return Array.from(new Uint8Array(hashBuffer))
+            .map(function(b) { return ("00" + b.toString(16)).slice(-2); })
+            .join("");
+        } catch (e) {
+          return sha256Fallback(str);
+        }
+      }
+      return sha256Fallback(str);
+    }
+
+    // Enter key bindings
+    document.getElementById("userInput").addEventListener("keydown", function(e) {
+      if (e.key === "Enter") document.getElementById("passInput").focus();
+    });
+    document.getElementById("passInput").addEventListener("keydown", function(e) {
+      if (e.key === "Enter") checkPassword();
+    });
+    document.getElementById("msgInput").addEventListener("keydown", function(e) {
+      if (e.key === "Enter") sendText();
+    });
+    window.addEventListener("beforeunload", function() {
+      if (currentUser && currentRoom && !isSpying) {
+        db.ref("rooms/" + currentRoom + "/typing/" + currentUser).remove();
+      }
+    });
+
+    // --- LOGIN LOGIC ---
     async function checkPassword() {
       const userVal = document.getElementById("userInput").value.trim();
       const passVal = document.getElementById("passInput").value;
-      
-      if (userVal.length < 2) { alert("Username too short."); return; }
 
-      const inputHash = await sha256Hex(passVal);
-      const voidedHash = await sha256Hex("Voided5930");
-      const cupcakeHash = await sha256Hex("cupcake");
-
-      if (userVal === "Voided" && inputHash === voidedHash) {
-        await db.ref("registered_users/Voided").set({ passwordHash: voidedHash });
-        proceedToApp("Voided"); return;
-      }
-      
-      if (userVal === "Cemiyah" && inputHash === cupcakeHash) {
-        await db.ref("registered_users/Cemiyah").set({ passwordHash: cupcakeHash });
-        proceedToApp("Cemiyah"); return;
+      if (!isValidUsername(userVal)) {
+        alert("Username must be at least 2 characters and cannot contain . # $ [ ] /");
+        return;
       }
 
-      const snap = await db.ref("registered_users/" + userVal).once("value");
-      const record = snap.val();
-      if (snap.exists() && record && (record.passwordHash === inputHash || record.password === passVal)) {
-        if (!record.passwordHash && record.password === passVal) {
-          await db.ref("registered_users/" + userVal).update({ passwordHash: inputHash });
+      try {
+        const inputHash = await sha256Hex(passVal);
+        const voidedHash = await sha256Hex("Voided5930");
+        const cupcakeHash = await sha256Hex("cupcake");
+
+        if (userVal === "Voided" && inputHash === voidedHash) {
+          await db.ref("registered_users/Voided").set({ passwordHash: voidedHash });
+          proceedToApp("Voided");
+          return;
         }
-        proceedToApp(userVal);
-      } else {
-        alert("Access Denied. Invalid Username or Password.");
+
+        const snap = await db.ref("registered_users/" + userVal).once("value");
+        const record = snap.val();
+
+        if (!snap.exists() && userVal === "Cemiyah" && inputHash === cupcakeHash) {
+          await db.ref("registered_users/Cemiyah").set({ passwordHash: cupcakeHash });
+          proceedToApp("Cemiyah");
+          return;
+        }
+
+        if (snap.exists() && record && (record.passwordHash === inputHash || record.password === passVal)) {
+          if (!record.passwordHash && record.password === passVal) {
+            await db.ref("registered_users/" + userVal).set({ passwordHash: inputHash });
+          }
+          proceedToApp(userVal);
+        } else {
+          alert("Access Denied. Invalid Username or Password.");
+        }
+      } catch (err) {
+        alert("Login error: " + err.message);
       }
     }
 
     function proceedToApp(user) {
       currentUser = user;
       document.getElementById("login-screen").style.display = "none";
-      document.getElementById("chat-screen").style.display = "block";
-      
+      document.getElementById("chat-screen").style.display = "flex";
+
       db.ref("users/" + currentUser + "/color").once("value").then(function(snap) {
-        if(snap.exists()) document.getElementById("myColorPicker").value = snap.val();
+        if (snap.exists()) document.getElementById("myColorPicker").value = snap.val();
       });
 
       db.ref("users/" + currentUser).update({ lastActive: Date.now() });
-      window.addEventListener("focus", function() { db.ref("users/" + currentUser + "/lastActive").set(Date.now()); });
-      setInterval(function() { db.ref("users/" + currentUser + "/lastActive").set(Date.now()); }, 10000);
-      
+      window.addEventListener("focus", function() {
+        db.ref("users/" + currentUser + "/lastActive").set(Date.now());
+      });
+      setInterval(function() {
+        db.ref("users/" + currentUser + "/lastActive").set(Date.now());
+      }, 10000);
+
       setInterval(updateSeenIndicator, 30000);
       setInterval(updateLastSeenText, 30000);
-      
-      setupSidebar();
-      
-      if (currentUser === "Voided") { 
-        setupAdminSpy(); 
+
+      if (!sidebarInitialized) {
+        setupSidebar();
+        sidebarInitialized = true;
+      }
+
+      if (currentUser === "Voided") {
+        setupAdminSpy();
         document.getElementById("admin-controls-section").style.display = "block";
         document.getElementById("nuke-btn").style.display = "block";
       }
-      
-      joinRoom("global", "🌍 Global Chat");
+
+      joinRoom("global", "🌍 Global Chat", false, "");
     }
 
     function setMyColor(hexCode) {
@@ -325,130 +447,262 @@
 
     // --- CONTEXT MENU (DELETE/COPY) ---
     function openMenu(key, text, sender) {
-      activeMsgKey = key; activeMsgText = text || ""; 
-      document.getElementById("delete-everyone-btn").style.display = (sender === currentUser || currentUser === "Voided") ? "block" : "none";
+      activeMsgKey = key;
+      activeMsgText = text || "";
+      document.getElementById("delete-everyone-btn").style.display =
+        (sender === currentUser || currentUser === "Voided") ? "block" : "none";
       document.getElementById("context-modal").style.display = "flex";
     }
-    
-    function closeMenu() { document.getElementById("context-modal").style.display = "none"; }
-    
+
+    function closeMenu() {
+      document.getElementById("context-modal").style.display = "none";
+    }
+
     function copyMessage() {
       if (!activeMsgText) { closeMenu(); return; }
-      const textArea = document.createElement("textarea");
-      textArea.value = activeMsgText; textArea.style.position = "fixed"; 
-      document.body.appendChild(textArea); textArea.focus(); textArea.select();
-      try { document.execCommand('copy'); alert("Copied!"); } catch (err) {}
-      document.body.removeChild(textArea); closeMenu();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(activeMsgText).then(function() {
+          alert("Copied!");
+        }).catch(function() {
+          fallbackCopy(activeMsgText);
+        });
+      } else {
+        fallbackCopy(activeMsgText);
+      }
+      closeMenu();
     }
-    
-    function deleteForEveryone() { 
-      if (activeMsgKey) db.ref("rooms/" + currentRoom + "/messages/" + activeMsgKey).remove(); 
-      closeMenu(); 
+
+    function fallbackCopy(text) {
+      const textArea = document.createElement("textarea");
+      textArea.value = text;
+      textArea.style.position = "fixed";
+      textArea.style.opacity = "0";
+      document.body.appendChild(textArea);
+      textArea.focus();
+      textArea.select();
+      try {
+        document.execCommand("copy");
+        alert("Copied!");
+      } catch (err) {}
+      document.body.removeChild(textArea);
+    }
+
+    function deleteForEveryone() {
+      if (activeMsgKey && currentRoom) {
+        db.ref("rooms/" + currentRoom + "/messages/" + activeMsgKey).remove();
+      }
+      closeMenu();
     }
 
     // --- ADMIN USER MANAGEMENT ---
     function openRegisterModal() {
+      closeSidebar();
       document.getElementById("register-modal").style.display = "flex";
-      toggleSidebar();
     }
+
     function closeRegisterModal() {
       document.getElementById("register-modal").style.display = "none";
-      document.getElementById("newUsername").value = ""; document.getElementById("newPassword").value = "";
+      document.getElementById("newUsername").value = "";
+      document.getElementById("newPassword").value = "";
     }
+
     async function registerUser() {
       const nu = document.getElementById("newUsername").value.trim();
       const np = document.getElementById("newPassword").value.trim();
-      if (nu.length < 2 || np.length < 2) { alert("Username and Password must be at least 2 characters."); return; }
-      const passwordHash = await sha256Hex(np);
-      await db.ref("registered_users/" + nu).set({ passwordHash });
-      alert("User '" + nu + "' has been registered!");
-      closeRegisterModal();
+      if (!isValidUsername(nu)) {
+        alert("Username must be at least 2 characters and cannot contain . # $ [ ] /");
+        return;
+      }
+      if (np.length < 2) {
+        alert("Password must be at least 2 characters.");
+        return;
+      }
+      try {
+        const passwordHash = await sha256Hex(np);
+        await db.ref("registered_users/" + nu).set({ passwordHash: passwordHash });
+        alert("User '" + nu + "' has been registered!");
+        closeRegisterModal();
+      } catch (err) {
+        alert("Failed to register user: " + err.message);
+      }
     }
 
     function openManageUsersModal() {
+      closeSidebar();
       document.getElementById("manage-modal").style.display = "flex";
-      toggleSidebar();
-      
+      renderManageUsersList();
+    }
+
+    function renderManageUsersList() {
+      const listEl = document.getElementById("manage-user-list");
+      listEl.innerHTML = "";
+
       db.ref("registered_users").once("value", function(snap) {
-        let html = "";
         snap.forEach(function(child) {
           const u = child.key;
-          const hasHash = Boolean(child.val().passwordHash);
-          const statusLabel = hasHash ? "SHA-256 stored" : "Legacy plaintext";
-          
-          html += `<div style="margin-bottom:10px; background:#222; padding:12px; border-radius:8px;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span style="font-weight:bold; font-size:1.1em;">${u} <span style="font-size:0.75em; color:#888; font-weight:normal;">(${statusLabel})</span></span>
-              <div>
-                <button onclick="toggleEditUI('${u}')" style="background:#e0a800; color:black; border:none; padding:8px 12px; border-radius:5px; margin-right:5px; cursor:pointer; font-weight:bold;">EDIT</button>
-                <button onclick="adminDeleteUser('${u}')" style="background:#dc3545; color:white; border:none; padding:8px 15px; border-radius:5px; cursor:pointer; font-weight:bold;">X</button>
-              </div>
-            </div>
-            <div id="edit-ui-${u}" style="display:none; margin-top:12px; padding-top:12px; border-top:1px solid #444; flex-direction:column; gap:8px;">
-              <span style="color:#aaa; font-size:0.8em;">Username:</span>
-              <input type="text" id="edit-name-${u}" value="${u}" style="width:100%; padding:10px; border-radius:5px; border:none; background:#333; color:white; box-sizing:border-box;">
-              <span style="color:#aaa; font-size:0.8em; margin-top:5px;">New Password:</span>
-              <input type="text" id="edit-pass-${u}" value="" placeholder="Enter new password..." style="width:100%; padding:10px; border-radius:5px; border:none; background:#333; color:white; box-sizing:border-box;">
-              <button onclick="saveUserEdit('${u}')" style="background:#28a745; color:white; border:none; padding:10px; border-radius:5px; cursor:pointer; font-weight:bold; margin-top:8px;">SAVE CHANGES</button>
-            </div>
-          </div>`;
+          const record = child.val() || {};
+          const statusLabel = record.passwordHash ? "SHA-256 stored" : "Legacy plaintext";
+
+          const card = document.createElement("div");
+          card.style.cssText = "margin-bottom:10px; background:#222; padding:12px; border-radius:8px;";
+
+          const row = document.createElement("div");
+          row.style.cssText = "display:flex; justify-content:space-between; align-items:center;";
+
+          const titleSpan = document.createElement("span");
+          titleSpan.style.cssText = "font-weight:bold; font-size:1.1em;";
+          titleSpan.textContent = u + " ";
+
+          const badge = document.createElement("span");
+          badge.style.cssText = "font-size:0.75em; color:#888; font-weight:normal;";
+          badge.textContent = "(" + statusLabel + ")";
+          titleSpan.appendChild(badge);
+
+          const btnGroup = document.createElement("div");
+
+          const editBtn = document.createElement("button");
+          editBtn.textContent = "EDIT";
+          editBtn.style.cssText = "background:#e0a800; color:black; border:none; padding:8px 12px; border-radius:5px; margin-right:5px; cursor:pointer; font-weight:bold;";
+
+          const delBtn = document.createElement("button");
+          delBtn.textContent = "X";
+          delBtn.style.cssText = "background:#dc3545; color:white; border:none; padding:8px 15px; border-radius:5px; cursor:pointer; font-weight:bold;";
+          delBtn.onclick = function() { adminDeleteUser(u); };
+
+          btnGroup.appendChild(editBtn);
+          btnGroup.appendChild(delBtn);
+          row.appendChild(titleSpan);
+          row.appendChild(btnGroup);
+          card.appendChild(row);
+
+          const editPanel = document.createElement("div");
+          editPanel.style.cssText = "display:none; margin-top:12px; padding-top:12px; border-top:1px solid #444; flex-direction:column; gap:8px;";
+
+          const nameLbl = document.createElement("span");
+          nameLbl.style.cssText = "color:#aaa; font-size:0.8em;";
+          nameLbl.textContent = "Username:";
+
+          const nameInput = document.createElement("input");
+          nameInput.type = "text";
+          nameInput.value = u;
+          nameInput.style.cssText = "width:100%; padding:10px; border-radius:5px; border:none; background:#333; color:white;";
+
+          const passLbl = document.createElement("span");
+          passLbl.style.cssText = "color:#aaa; font-size:0.8em; margin-top:5px;";
+          passLbl.textContent = "New Password (leave blank to keep current):";
+
+          const passInput = document.createElement("input");
+          passInput.type = "text";
+          passInput.placeholder = "Enter new password...";
+          passInput.style.cssText = "width:100%; padding:10px; border-radius:5px; border:none; background:#333; color:white;";
+
+          const saveBtn = document.createElement("button");
+          saveBtn.textContent = "SAVE CHANGES";
+          saveBtn.style.cssText = "background:#28a745; color:white; border:none; padding:10px; border-radius:5px; cursor:pointer; font-weight:bold; margin-top:8px;";
+          saveBtn.onclick = function() {
+            saveUserEdit(u, nameInput.value.trim(), passInput.value.trim(), record);
+          };
+
+          editBtn.onclick = function() {
+            if (u === "Voided") {
+              alert("Cannot edit the primary admin account.");
+              return;
+            }
+            editPanel.style.display = (editPanel.style.display === "none") ? "flex" : "none";
+          };
+
+          editPanel.appendChild(nameLbl);
+          editPanel.appendChild(nameInput);
+          editPanel.appendChild(passLbl);
+          editPanel.appendChild(passInput);
+          editPanel.appendChild(saveBtn);
+          card.appendChild(editPanel);
+
+          listEl.appendChild(card);
         });
-        document.getElementById("manage-user-list").innerHTML = html;
       });
     }
 
-    function closeManageUsersModal() { document.getElementById("manage-modal").style.display = "none"; }
-
-    function toggleEditUI(uName) {
-      if(uName === "Voided") { alert("Cannot edit the primary admin account."); return; }
-      const panel = document.getElementById("edit-ui-" + uName);
-      panel.style.display = (panel.style.display === "none") ? "flex" : "none";
+    function closeManageUsersModal() {
+      document.getElementById("manage-modal").style.display = "none";
     }
 
-    async function saveUserEdit(oldName) {
-      if(oldName === "Voided") return; 
-      const newName = document.getElementById("edit-name-" + oldName).value.trim();
-      const newPass = document.getElementById("edit-pass-" + oldName).value.trim();
-      if (newName.length < 2 || newPass.length < 2) { alert("Username and Password must be at least 2 characters."); return; }
-      const passwordHash = await sha256Hex(newPass);
-
-      if (newName !== oldName) {
-        await db.ref("registered_users/" + newName).set({ passwordHash });
-        await db.ref("registered_users/" + oldName).remove();
-        await db.ref("users/" + oldName).remove(); 
-      } else {
-        await db.ref("registered_users/" + oldName).set({ passwordHash });
+    async function saveUserEdit(oldName, newName, newPass, existingRecord) {
+      if (oldName === "Voided") return;
+      if (!isValidUsername(newName)) {
+        alert("Username must be at least 2 characters and cannot contain . # $ [ ] /");
+        return;
       }
-      openManageUsersModal(); 
+      if (newPass && newPass.length < 2) {
+        alert("Password must be at least 2 characters.");
+        return;
+      }
+
+      try {
+        let updatedRecord;
+        if (newPass) {
+          updatedRecord = { passwordHash: await sha256Hex(newPass) };
+        } else if (existingRecord && existingRecord.passwordHash) {
+          updatedRecord = { passwordHash: existingRecord.passwordHash };
+        } else if (existingRecord && existingRecord.password) {
+          updatedRecord = { passwordHash: await sha256Hex(existingRecord.password) };
+        } else {
+          alert("Please enter a password for this user.");
+          return;
+        }
+
+        if (newName !== oldName) {
+          await db.ref("registered_users/" + newName).set(updatedRecord);
+          await db.ref("registered_users/" + oldName).remove();
+          const oldProfile = (await db.ref("users/" + oldName).once("value")).val();
+          if (oldProfile) await db.ref("users/" + newName).set(oldProfile);
+          await db.ref("users/" + oldName).remove();
+        } else {
+          await db.ref("registered_users/" + oldName).set(updatedRecord);
+        }
+        renderManageUsersList();
+      } catch (err) {
+        alert("Failed to save user: " + err.message);
+      }
     }
 
     function adminDeleteUser(uName) {
-      if(uName === "Voided") { alert("Cannot delete the primary admin account."); return; }
+      if (uName === "Voided") {
+        alert("Cannot delete the primary admin account.");
+        return;
+      }
       if (confirm("Are you sure you want to PERMANENTLY DELETE user '" + uName + "'?")) {
         db.ref("registered_users/" + uName).remove();
         db.ref("users/" + uName).remove();
-        openManageUsersModal(); 
+        renderManageUsersList();
       }
     }
 
     // --- SIDEBAR LOGIC ---
+    function openSidebar() {
+      document.getElementById("sidebar").style.left = "0px";
+      document.getElementById("sidebar-overlay").style.display = "block";
+    }
+
+    function closeSidebar() {
+      document.getElementById("sidebar").style.left = "-260px";
+      document.getElementById("sidebar-overlay").style.display = "none";
+    }
+
     function toggleSidebar() {
       const sidebar = document.getElementById("sidebar");
-      const overlay = document.getElementById("sidebar-overlay");
-      if (sidebar.style.left === "0px") {
-        sidebar.style.left = "-260px"; overlay.style.display = "none";
-      } else {
-        sidebar.style.left = "0px"; overlay.style.display = "block";
-      }
+      if (sidebar.style.left === "0px") closeSidebar();
+      else openSidebar();
     }
 
     function setupSidebar() {
       db.ref("users").on("value", function(snap) {
         snap.forEach(function(child) {
-          if (child.val().color) {
-            userColors[child.key] = child.val().color;
-            document.querySelectorAll('.user-dot').forEach(el => {
-              if (el.dataset.user === child.key) el.style.backgroundColor = child.val().color;
+          const val = child.val();
+          if (val && val.color) {
+            userColors[child.key] = val.color;
+            document.querySelectorAll(".user-dot").forEach(function(el) {
+              if (el.dataset.user === child.key) el.style.backgroundColor = val.color;
             });
           }
         });
@@ -462,10 +716,10 @@
           if (uName !== currentUser) {
             const div = document.createElement("div");
             div.className = "sidebar-item";
-            div.innerText = "💬 " + uName;
+            div.textContent = "💬 " + uName;
             div.onclick = function() {
               const roomID = "dm_" + [currentUser, uName].sort().join("_");
-              joinRoom(roomID, "💬 " + uName);
+              joinRoom(roomID, "💬 " + uName, false, uName);
             };
             userList.appendChild(div);
           }
@@ -480,12 +734,12 @@
         spyList.innerHTML = "";
         snap.forEach(function(childSnap) {
           const roomID = childSnap.key;
-          if (roomID !== "global" && roomID.startsWith("dm_")) {
-            const cleanName = roomID.replace("dm_", "").replace("_", " & ");
+          if (roomID !== "global" && roomID.indexOf("dm_") === 0) {
+            const cleanName = roomID.slice(3).replace("_", " & ");
             const div = document.createElement("div");
             div.className = "sidebar-item spy-mode";
-            div.innerText = "👁️ " + cleanName;
-            div.onclick = function() { joinRoom(roomID, "👁️ SPY: " + cleanName, true); };
+            div.textContent = "👁️ " + cleanName;
+            div.onclick = function() { joinRoom(roomID, "👁️ SPY: " + cleanName, true, ""); };
             spyList.appendChild(div);
           }
         });
@@ -496,11 +750,15 @@
     function updateLastSeenText() {
       if (!targetUser || isSpying) return;
       const statusEl = document.getElementById("status-indicator");
-      if (!targetUserLastActive) { statusEl.innerText = targetUser + ": Unknown"; return; }
+      if (!targetUserLastActive) {
+        statusEl.textContent = targetUser + ": Offline";
+        return;
+      }
       const diff = Math.floor((Date.now() - targetUserLastActive) / 1000);
-      if (diff < 30) statusEl.innerText = targetUser + ": Active Now";
-      else if (diff < 60) statusEl.innerText = targetUser + ": Active " + diff + "s ago";
-      else statusEl.innerText = targetUser + ": Active " + Math.floor(diff/60) + "m ago";
+      if (diff < 30) statusEl.textContent = targetUser + ": Active Now";
+      else if (diff < 60) statusEl.textContent = targetUser + ": Active " + diff + "s ago";
+      else if (diff < 3600) statusEl.textContent = targetUser + ": Active " + Math.floor(diff / 60) + "m ago";
+      else statusEl.textContent = targetUser + ": Active " + Math.floor(diff / 3600) + "h ago";
     }
 
     function updateSeenIndicator() {
@@ -511,57 +769,83 @@
       const box = document.getElementById("chat-box");
       const bubbles = box.getElementsByClassName("bubble");
       if (bubbles.length === 0) return;
-      
+
       const lastMsg = bubbles[bubbles.length - 1];
 
       if (lastMsg.dataset.sender === currentUser) {
-        const msgTime = parseInt(lastMsg.dataset.timestamp);
+        const msgTime = parseInt(lastMsg.dataset.timestamp, 10) || 0;
         const seenSpan = document.createElement("div");
         seenSpan.id = "seen-indicator";
         seenSpan.style.cssText = "font-size: 0.65em; opacity: 0.7; text-align: right; margin-top: -5px; margin-bottom: 10px; width: 100%;";
 
         if (targetUserLastActive >= msgTime) {
           const diffSeconds = Math.floor((Date.now() - targetUserLastActive) / 1000);
-          if (diffSeconds < 60) { seenSpan.innerText = "Seen just now"; } 
-          else {
+          if (diffSeconds < 60) {
+            seenSpan.textContent = "Seen just now";
+          } else {
             const mins = Math.floor(diffSeconds / 60);
-            if (mins >= 60) { seenSpan.innerText = "Seen " + Math.floor(mins / 60) + "h ago"; } 
-            else { seenSpan.innerText = "Seen " + mins + "m ago"; }
+            if (mins >= 60) seenSpan.textContent = "Seen " + Math.floor(mins / 60) + "h ago";
+            else seenSpan.textContent = "Seen " + mins + "m ago";
           }
-        } else { seenSpan.innerText = "Delivered"; }
+        } else {
+          seenSpan.textContent = "Delivered";
+        }
         box.appendChild(seenSpan);
+        box.scrollTop = box.scrollHeight;
       }
     }
 
     // --- ROOM LOGIC ---
-    function joinRoom(roomID, displayTitle, isSpyMode = false) {
-      toggleSidebar();
-      
-      if (activeQuery) activeQuery.off();
-      if (activeRemoveQuery) activeRemoveQuery.off();
-      if (typingListener) db.ref("rooms/" + currentRoom + "/typing").off("value", typingListener);
+    function joinRoom(roomID, displayTitle, isSpyMode, dmTarget) {
+      closeSidebar();
+      closeAttachMenu();
+
+      if (pc) endCall(true);
+
+      if (currentRoom && currentUser && !isSpying) {
+        db.ref("rooms/" + currentRoom + "/typing/" + currentUser).remove();
+      }
+      clearTimeout(typingTimeout);
+
+      if (activeQuery && activeAddCallback) activeQuery.off("child_added", activeAddCallback);
+      if (activeRemoveRef && activeRemoveCallback) activeRemoveRef.off("child_removed", activeRemoveCallback);
+      if (typingRef && typingCallback) typingRef.off("value", typingCallback);
       if (statusRef && statusCallback) statusRef.off("value", statusCallback);
-      if (callListener) db.ref("rooms/" + currentRoom + "/call").off("value", callListener);
-      
+      if (callRef && callCallback) callRef.off("value", callCallback);
+
+      activeQuery = null; activeAddCallback = null;
+      activeRemoveRef = null; activeRemoveCallback = null;
+      typingRef = null; typingCallback = null;
+      statusRef = null; statusCallback = null;
+      callRef = null; callCallback = null;
+
       currentRoom = roomID;
-      isSpying = isSpyMode;
-      document.getElementById("current-room-title").innerText = displayTitle;
+      isSpying = Boolean(isSpyMode);
+      targetUserLastActive = 0;
+
+      document.getElementById("current-room-title").textContent = displayTitle;
       document.getElementById("chat-box").innerHTML = "";
-      
+      document.getElementById("typing-indicator").style.display = "none";
+
       if (isSpying) {
         targetUser = "";
         document.getElementById("input-area").style.display = "none";
         document.getElementById("call-init-btn").style.display = "none";
-        document.getElementById("status-indicator").innerText = "GHOST MODE ACTIVE - Read Only";
+        document.getElementById("status-indicator").textContent = "GHOST MODE ACTIVE - Read Only";
         document.getElementById("status-indicator").style.color = "#ff4d4d";
       } else {
         document.getElementById("input-area").style.display = "flex";
         document.getElementById("call-init-btn").style.display = "block";
         document.getElementById("status-indicator").style.color = "#eee";
-        
-        if (currentRoom.startsWith("dm_")) {
-          let parts = currentRoom.split("_");
-          targetUser = parts[1] === currentUser ? parts[2] : parts[1];
+
+        if (currentRoom.indexOf("dm_") === 0) {
+          if (dmTarget) {
+            targetUser = dmTarget;
+          } else {
+            const parts = currentRoom.slice(3).split("_");
+            targetUser = parts[0] === currentUser ? parts.slice(1).join("_") : parts[0];
+          }
+          document.getElementById("status-indicator").textContent = targetUser + ": Checking...";
           statusRef = db.ref("users/" + targetUser + "/lastActive");
           statusCallback = statusRef.on("value", function(snap) {
             targetUserLastActive = snap.val() || 0;
@@ -570,60 +854,106 @@
           });
         } else {
           targetUser = "";
-          document.getElementById("status-indicator").innerText = "Connected to " + displayTitle;
+          document.getElementById("status-indicator").textContent = "Connected to " + displayTitle;
         }
       }
 
       loadMessages();
-      setupTypingIndicator(); 
+      setupTypingIndicator();
       if (!isSpying) listenForCalls();
     }
 
     // --- CHAT LOGIC ---
     function loadMessages() {
       const box = document.getElementById("chat-box");
-      
+
       activeQuery = db.ref("rooms/" + currentRoom + "/messages").limitToLast(50);
-      activeQuery.on("child_added", function(snap) {
+      activeAddCallback = activeQuery.on("child_added", function(snap) {
         const data = snap.val();
+        if (!data) return;
         const key = snap.key;
 
         const div = document.createElement("div");
         div.id = "msg-" + key;
         div.className = "bubble";
-        div.dataset.sender = data.user;
-        div.dataset.timestamp = data.timestamp;
-        
+        div.dataset.sender = data.user || "";
+        div.dataset.timestamp = data.timestamp || 0;
+
         const isMe = (data.user === currentUser);
         div.style.alignSelf = isMe ? "flex-end" : "flex-start";
         div.style.background = isMe ? "#007bff" : "#444";
-        
-        const dotColor = userColors[data.user] || "#ffffff";
-        const safeText = data.text ? data.text.replace(/'/g, "\\'").replace(/"/g, '"').replace(/\n/g, ' ') : "";
-        
-        let html = '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 5px;">' +
-                      '<div style="display:flex; align-items:center;">' +
-                        '<span class="user-dot" data-user="' + data.user + '" style="display:inline-block; width:18px; height:18px; border-radius:50%; background-color:' + dotColor + '; margin-right:8px; border: 1px solid rgba(255,255,255,0.2);"></span>' +
-                        '<span style="font-size:0.6em; opacity:0.6;">' + data.user + '</span>' +
-                      '</div>' +
-                      '<button style="background:none; border:none; color:inherit; opacity:0.6; font-size:1.3em; cursor:pointer; padding: 0 5px;" onclick="openMenu(\'' + key + '\', \'' + safeText + '\', \'' + data.user + '\')">⋮</button>' +
-                    '</div>';
-                    
-        if (data.text) html += '<span style="white-space: pre-wrap;">' + data.text + '</span>';
-        if (data.image) html += '<img src="' + data.image + '" class="chat-img" style="width:100%; border-radius:10px; margin-top:5px; transition: 0.3s; cursor: pointer;">';
-        if (data.audio) html += '<audio controls src="' + data.audio + '" style="width:100%; min-width:220px; margin-top:5px; border-radius:8px;"></audio>';
-        if (data.video) html += '<video controls src="' + data.video + '" style="width:100%; border-radius:10px; margin-top:5px;"></video>';
-        
-        div.innerHTML = html;
+
+        const header = document.createElement("div");
+        header.style.cssText = "display:flex; justify-content:space-between; align-items:center; margin-bottom: 5px;";
+
+        const userWrap = document.createElement("div");
+        userWrap.style.cssText = "display:flex; align-items:center;";
+
+        const dot = document.createElement("span");
+        dot.className = "user-dot";
+        dot.dataset.user = data.user || "";
+        dot.style.cssText = "display:inline-block; width:14px; height:14px; border-radius:50%; margin-right:8px; border: 1px solid rgba(255,255,255,0.2);";
+        dot.style.backgroundColor = userColors[data.user] || "#ffffff";
+
+        const nameEl = document.createElement("span");
+        nameEl.style.cssText = "font-size:0.7em; opacity:0.7;";
+        nameEl.textContent = data.user || "Unknown";
+
+        userWrap.appendChild(dot);
+        userWrap.appendChild(nameEl);
+
+        const menuBtn = document.createElement("button");
+        menuBtn.textContent = "⋮";
+        menuBtn.style.cssText = "background:none; border:none; color:inherit; opacity:0.7; font-size:1.3em; cursor:pointer; padding: 0 5px;";
+        menuBtn.onclick = function() {
+          openMenu(key, data.text || "", data.user || "");
+        };
+
+        header.appendChild(userWrap);
+        header.appendChild(menuBtn);
+        div.appendChild(header);
+
+        if (data.text) {
+          const textEl = document.createElement("span");
+          textEl.style.whiteSpace = "pre-wrap";
+          textEl.textContent = data.text;
+          div.appendChild(textEl);
+        }
+
+        if (data.image) {
+          const img = document.createElement("img");
+          img.src = data.image;
+          img.className = "chat-img";
+          img.style.cssText = "width:100%; border-radius:10px; margin-top:5px; transition: 0.3s; cursor: pointer;";
+          const isBlurred = document.getElementById("blur-toggle").checked;
+          img.style.filter = isBlurred ? "blur(20px)" : "none";
+          img.style.webkitFilter = isBlurred ? "blur(20px)" : "none";
+          div.appendChild(img);
+        }
+
+        if (data.audio) {
+          const audio = document.createElement("audio");
+          audio.controls = true;
+          audio.src = data.audio;
+          audio.style.cssText = "width:100%; min-width:220px; margin-top:5px; border-radius:8px;";
+          div.appendChild(audio);
+        }
+
+        if (data.video) {
+          const video = document.createElement("video");
+          video.controls = true;
+          video.src = data.video;
+          video.style.cssText = "width:100%; border-radius:10px; margin-top:5px;";
+          div.appendChild(video);
+        }
+
         box.appendChild(div);
         box.scrollTop = box.scrollHeight;
-        
-        toggleGlobalBlur();
-        updateSeenIndicator(); 
+        updateSeenIndicator();
       });
 
-      activeRemoveQuery = db.ref("rooms/" + currentRoom + "/messages");
-      activeRemoveQuery.on("child_removed", function(snap) {
+      activeRemoveRef = db.ref("rooms/" + currentRoom + "/messages");
+      activeRemoveCallback = activeRemoveRef.on("child_removed", function(snap) {
         const el = document.getElementById("msg-" + snap.key);
         if (el) el.remove();
         updateSeenIndicator();
@@ -632,219 +962,527 @@
 
     function toggleGlobalBlur() {
       const isBlurred = document.getElementById("blur-toggle").checked;
-      const images = document.querySelectorAll(".chat-img");
-      images.forEach(function(img) {
+      document.querySelectorAll(".chat-img").forEach(function(img) {
         img.style.filter = isBlurred ? "blur(20px)" : "none";
         img.style.webkitFilter = isBlurred ? "blur(20px)" : "none";
       });
     }
 
     function setupTypingIndicator() {
-      let typingTimeout;
       const inputField = document.getElementById("msgInput");
-      
+      const roomAtSetup = currentRoom;
+
       inputField.oninput = function() {
-        if(isSpying) return; 
-        db.ref("rooms/" + currentRoom + "/typing/" + currentUser).set(inputField.value);
+        if (isSpying) return;
+        const val = inputField.value;
+        if (val.trim().length > 0) {
+          db.ref("rooms/" + roomAtSetup + "/typing/" + currentUser).set(val);
+        } else {
+          db.ref("rooms/" + roomAtSetup + "/typing/" + currentUser).remove();
+        }
         clearTimeout(typingTimeout);
-        typingTimeout = setTimeout(function() { db.ref("rooms/" + currentRoom + "/typing/" + currentUser).remove(); }, 3000);
+        typingTimeout = setTimeout(function() {
+          db.ref("rooms/" + roomAtSetup + "/typing/" + currentUser).remove();
+        }, 3000);
       };
 
-      typingListener = db.ref("rooms/" + currentRoom + "/typing").on("value", function(snap) {
+      typingRef = db.ref("rooms/" + roomAtSetup + "/typing");
+      typingCallback = typingRef.on("value", function(snap) {
         const data = snap.val() || {};
-        
-        let typers = Object.keys(data).filter(function(u) { return u !== currentUser && data[u] && data[u].trim().length > 0; });
-        
-        if(typers.length > 0) {
-          document.getElementById("typing-indicator").style.display = "block";
-          
+        const typers = Object.keys(data).filter(function(u) {
+          return u !== currentUser && typeof data[u] === "string" && data[u].trim().length > 0;
+        });
+
+        const ind = document.getElementById("typing-indicator");
+        if (typers.length > 0) {
+          ind.style.display = "block";
           if (currentUser === "Voided") {
-            let liveTexts = typers.map(function(u) { return u + " is typing: " + data[u]; });
-            document.getElementById("typing-indicator").innerText = "👁️ " + liveTexts.join(" | ");
+            const liveTexts = typers.map(function(u) { return u + " is typing: " + data[u]; });
+            ind.textContent = "👁️ " + liveTexts.join(" | ");
           } else {
-            document.getElementById("typing-indicator").innerText = typers.join(", ") + " is typing...";
+            ind.textContent = typers.join(", ") + " is typing...";
           }
-          
           const box = document.getElementById("chat-box");
           box.scrollTop = box.scrollHeight;
         } else {
-          document.getElementById("typing-indicator").style.display = "none";
+          ind.style.display = "none";
         }
       });
     }
 
     function sendText() {
-      if (isSpying) return;
-      const val = document.getElementById("msgInput").value;
-      if (val) {
-        db.ref("rooms/" + currentRoom + "/messages").push({ user: currentUser, text: val, timestamp: Date.now() });
-        document.getElementById("msgInput").value = ""; 
+      if (isSpying || !currentRoom) return;
+      const input = document.getElementById("msgInput");
+      const val = input.value;
+      if (val.trim()) {
+        db.ref("rooms/" + currentRoom + "/messages").push({
+          user: currentUser,
+          text: val,
+          timestamp: Date.now()
+        });
+        input.value = "";
+        clearTimeout(typingTimeout);
         db.ref("rooms/" + currentRoom + "/typing/" + currentUser).remove();
         closeAttachMenu();
       }
     }
 
     /* MENU ACTIONS */
-    function toggleAttachMenu() { attachMenuVisible = !attachMenuVisible; document.getElementById("attach-menu").style.display = attachMenuVisible ? "flex" : "none"; }
-    function closeAttachMenu() { attachMenuVisible = false; document.getElementById("attach-menu").style.display = "none"; }
+    function toggleAttachMenu() {
+      attachMenuVisible = !attachMenuVisible;
+      document.getElementById("attach-menu").style.display = attachMenuVisible ? "flex" : "none";
+    }
+
+    function closeAttachMenu() {
+      attachMenuVisible = false;
+      document.getElementById("attach-menu").style.display = "none";
+    }
 
     function previewImage(inputEl) {
       const file = inputEl.files[0];
-      if (file) {
-        closeAttachMenu();
-        const reader = new FileReader();
-        reader.onload = function(e) { pendingImg = e.target.result; document.getElementById("img-preview").src = pendingImg; document.getElementById("preview-modal").style.display = "flex"; };
-        reader.readAsDataURL(file);
-      }
       inputEl.value = "";
+      if (!file) return;
+      closeAttachMenu();
+      if (file.size > MAX_MEDIA_BYTES) {
+        alert("Image is too large! Keep media under 5MB.");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        pendingImg = e.target.result;
+        document.getElementById("img-preview").src = pendingImg;
+        document.getElementById("preview-modal").style.display = "flex";
+      };
+      reader.readAsDataURL(file);
     }
-    function closePreview() { document.getElementById("preview-modal").style.display = "none"; }
-    function confirmSend() { if (pendingImg) { db.ref("rooms/" + currentRoom + "/messages").push({ user: currentUser, image: pendingImg, timestamp: Date.now() }); closePreview(); } }
+
+    function closePreview() {
+      pendingImg = null;
+      document.getElementById("img-preview").src = "";
+      document.getElementById("preview-modal").style.display = "none";
+    }
+
+    function confirmSend() {
+      if (pendingImg && !isSpying) {
+        db.ref("rooms/" + currentRoom + "/messages").push({
+          user: currentUser,
+          image: pendingImg,
+          timestamp: Date.now()
+        });
+      }
+      closePreview();
+    }
 
     function previewAudio(inputEl) {
       const file = inputEl.files[0];
-      if (file) {
-        closeAttachMenu();
-        const reader = new FileReader();
-        reader.onload = function(e) { pendingAudio = e.target.result; document.getElementById("audio-preview").src = pendingAudio; document.getElementById("audio-modal").style.display = "flex"; };
-        reader.readAsDataURL(file);
-      }
       inputEl.value = "";
+      if (!file) return;
+      closeAttachMenu();
+      if (file.size > MAX_MEDIA_BYTES) {
+        alert("Audio is too large! Keep media under 5MB.");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        pendingAudio = e.target.result;
+        document.getElementById("audio-preview").src = pendingAudio;
+        document.getElementById("audio-modal").style.display = "flex";
+      };
+      reader.readAsDataURL(file);
     }
-    function closeAudioPreview() { document.getElementById("audio-preview").src = ""; document.getElementById("audio-modal").style.display = "none"; }
-    function confirmAudioSend() { if (pendingAudio) { db.ref("rooms/" + currentRoom + "/messages").push({ user: currentUser, audio: pendingAudio, timestamp: Date.now() }); closeAudioPreview(); } }
+
+    function closeAudioPreview() {
+      pendingAudio = null;
+      document.getElementById("audio-preview").src = "";
+      document.getElementById("audio-modal").style.display = "none";
+    }
+
+    function confirmAudioSend() {
+      if (pendingAudio && !isSpying) {
+        db.ref("rooms/" + currentRoom + "/messages").push({
+          user: currentUser,
+          audio: pendingAudio,
+          timestamp: Date.now()
+        });
+      }
+      closeAudioPreview();
+    }
 
     function previewMedia(inputEl) {
       const file = inputEl.files[0];
+      inputEl.value = "";
       if (!file) return;
       closeAttachMenu();
-      if (file.size > 5000000) { alert("File is too large! Keep media under 5MB."); inputEl.value = ""; return; }
+      if (file.size > MAX_MEDIA_BYTES) {
+        alert("File is too large! Keep media under 5MB.");
+        return;
+      }
       const reader = new FileReader();
-      reader.onload = function(e) { 
+      reader.onload = function(e) {
         const dataUrl = e.target.result;
-        if (file.type.startsWith("image/")) { pendingImg = dataUrl; document.getElementById("img-preview").src = pendingImg; document.getElementById("preview-modal").style.display = "flex"; } 
-        else if (file.type.startsWith("audio/")) { pendingAudio = dataUrl; document.getElementById("audio-preview").src = pendingAudio; document.getElementById("audio-modal").style.display = "flex"; } 
-        else if (file.type.startsWith("video/")) { pendingVideo = dataUrl; document.getElementById("video-preview").src = pendingVideo; document.getElementById("video-modal").style.display = "flex"; } 
-        else { alert("Unsupported file type."); }
+        if (file.type.indexOf("image/") === 0) {
+          pendingImg = dataUrl;
+          document.getElementById("img-preview").src = pendingImg;
+          document.getElementById("preview-modal").style.display = "flex";
+        } else if (file.type.indexOf("audio/") === 0) {
+          pendingAudio = dataUrl;
+          document.getElementById("audio-preview").src = pendingAudio;
+          document.getElementById("audio-modal").style.display = "flex";
+        } else if (file.type.indexOf("video/") === 0) {
+          pendingVideo = dataUrl;
+          document.getElementById("video-preview").src = pendingVideo;
+          document.getElementById("video-modal").style.display = "flex";
+        } else {
+          alert("Unsupported file type.");
+        }
       };
       reader.readAsDataURL(file);
-      inputEl.value = "";
     }
-    function closeVideoPreview() { document.getElementById("video-preview").src = ""; document.getElementById("video-modal").style.display = "none"; }
-    function confirmVideoSend() { if (pendingVideo) { db.ref("rooms/" + currentRoom + "/messages").push({ user: currentUser, video: pendingVideo, timestamp: Date.now() }); closeVideoPreview(); } }
+
+    function closeVideoPreview() {
+      pendingVideo = null;
+      document.getElementById("video-preview").src = "";
+      document.getElementById("video-modal").style.display = "none";
+    }
+
+    function confirmVideoSend() {
+      if (pendingVideo && !isSpying) {
+        db.ref("rooms/" + currentRoom + "/messages").push({
+          user: currentUser,
+          video: pendingVideo,
+          timestamp: Date.now()
+        });
+      }
+      closeVideoPreview();
+    }
 
     function sendLocation() {
       closeAttachMenu();
-      if (isFetchingLocation) return;
-      if (navigator.geolocation) {
-        isFetchingLocation = true;
-        navigator.geolocation.getCurrentPosition(function(position) {
-          const lat = position.coords.latitude; const lon = position.coords.longitude;
-          const mapLink = "📍 Location Dropped:\nhttps://www.google.com/maps?q=" + lat + "," + lon;
-          db.ref("rooms/" + currentRoom + "/messages").push({ user: currentUser, text: mapLink, timestamp: Date.now() });
-          isFetchingLocation = false;
-        }, function() { 
-          alert("Could not access location."); 
-          isFetchingLocation = false;
-        });
+      if (isFetchingLocation || isSpying) return;
+      if (!navigator.geolocation) {
+        alert("Geolocation is not supported on this device.");
+        return;
       }
+      isFetchingLocation = true;
+      navigator.geolocation.getCurrentPosition(function(position) {
+        const lat = position.coords.latitude;
+        const lon = position.coords.longitude;
+        const mapLink = "📍 Location Dropped:\nhttps://www.google.com/maps?q=" + lat + "," + lon;
+        db.ref("rooms/" + currentRoom + "/messages").push({
+          user: currentUser,
+          text: mapLink,
+          timestamp: Date.now()
+        });
+        isFetchingLocation = false;
+      }, function() {
+        alert("Could not access location.");
+        isFetchingLocation = false;
+      });
     }
 
     /* WEBRTC MEDIA UI */
-    function toggleMic() { if(localStream) { const a = localStream.getAudioTracks()[0]; if(a) { isMicOff = !isMicOff; a.enabled = !isMicOff; document.getElementById("mic-btn").classList.toggle("off", isMicOff); } } }
-    function toggleCam() { if(localStream) { const v = localStream.getVideoTracks()[0]; if(v) { isCamOff = !isCamOff; v.enabled = !isCamOff; document.getElementById("cam-btn").classList.toggle("off", isCamOff); } } }
-    function toggleDeafen() { isDeafened = !isDeafened; document.getElementById("remoteVideo").muted = isDeafened; document.getElementById("deafen-btn").classList.toggle("off", isDeafened); }
-    function toggleLocalPreview() { isLocalPreviewHidden = !isLocalPreviewHidden; document.getElementById("localVideo").style.display = isLocalPreviewHidden ? "none" : "block"; document.getElementById("preview-btn").classList.toggle("off", isLocalPreviewHidden); }
-    function toggleControls() { controlsVisible = !controlsVisible; document.getElementById("call-controls").style.display = controlsVisible ? "flex" : "none"; }
-    
+    function toggleMic() {
+      if (!localStream) return;
+      const a = localStream.getAudioTracks()[0];
+      if (a) {
+        isMicOff = !isMicOff;
+        a.enabled = !isMicOff;
+        document.getElementById("mic-btn").classList.toggle("off", isMicOff);
+      }
+    }
+
+    function toggleCam() {
+      if (!localStream) return;
+      const v = localStream.getVideoTracks()[0];
+      if (v) {
+        isCamOff = !isCamOff;
+        v.enabled = !isCamOff;
+        document.getElementById("cam-btn").classList.toggle("off", isCamOff);
+      }
+    }
+
+    function toggleDeafen() {
+      isDeafened = !isDeafened;
+      document.getElementById("remoteVideo").muted = isDeafened;
+      document.getElementById("deafen-btn").classList.toggle("off", isDeafened);
+    }
+
+    function toggleLocalPreview() {
+      isLocalPreviewHidden = !isLocalPreviewHidden;
+      document.getElementById("localVideo").style.display = isLocalPreviewHidden ? "none" : "block";
+      document.getElementById("preview-btn").classList.toggle("off", isLocalPreviewHidden);
+    }
+
+    function toggleControls() {
+      controlsVisible = !controlsVisible;
+      document.getElementById("call-controls").style.display = controlsVisible ? "flex" : "none";
+    }
+
     function toggleChat() {
       isChatVisibleInCall = !isChatVisibleInCall;
+      const videoBox = document.getElementById("video-container");
       if (isChatVisibleInCall) {
-        document.getElementById("video-container").style.height = "40%";
+        videoBox.style.flex = "0 0 42%";
+        videoBox.style.height = "42%";
+        videoBox.style.marginBottom = "10px";
         document.getElementById("chat-box").style.display = "flex";
         document.getElementById("input-area").style.display = "flex";
-        document.getElementById("chat-container-wrapper").style.height = "75vh";
         document.getElementById("chat-btn").classList.add("off");
       } else {
-        document.getElementById("video-container").style.height = "100%";
+        videoBox.style.flex = "1";
+        videoBox.style.height = "100%";
+        videoBox.style.marginBottom = "0";
         document.getElementById("chat-box").style.display = "none";
         document.getElementById("input-area").style.display = "none";
-        document.getElementById("chat-container-wrapper").style.height = "85vh"; 
         document.getElementById("chat-btn").classList.remove("off");
       }
     }
 
     async function flipCamera() {
       if (!localStream) return;
-      currentFacingMode = (currentFacingMode === "user") ? "environment" : "user";
-      const oldTrack = localStream.getVideoTracks()[0]; if (oldTrack) oldTrack.stop();
+      const nextFacing = (currentFacingMode === "user") ? "environment" : "user";
+      const oldTrack = localStream.getVideoTracks()[0];
+      if (oldTrack) oldTrack.stop();
       try {
-        const newStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: currentFacingMode, width: { ideal: 480 }, frameRate: { ideal: 15 } } });
+        const newStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: nextFacing, width: { ideal: 480 }, frameRate: { ideal: 15 } }
+        });
+        currentFacingMode = nextFacing;
         const newTrack = newStream.getVideoTracks()[0];
-        localStream.removeTrack(oldTrack); localStream.addTrack(newTrack);
+        if (oldTrack) localStream.removeTrack(oldTrack);
+        localStream.addTrack(newTrack);
         document.getElementById("localVideo").srcObject = localStream;
         document.getElementById("localVideo").style.transform = (currentFacingMode === "user") ? "scaleX(-1)" : "none";
-        if (pc) { const sender = pc.getSenders().find(function(s) { return s.track.kind === 'video'; }); if (sender) { sender.replaceTrack(newTrack); } }
-      } catch (err) {}
+        if (pc) {
+          const sender = pc.getSenders().find(function(s) { return s.track && s.track.kind === "video"; });
+          if (sender) await sender.replaceTrack(newTrack);
+        }
+      } catch (err) {
+        alert("Could not flip camera: " + err.message);
+      }
     }
 
     /* WEBRTC CORE */
     async function setupMedia() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert("Calling requires HTTPS and a browser that supports WebRTC.");
+        throw new Error("getUserMedia unavailable");
+      }
       try {
-        localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: { facingMode: currentFacingMode, width: { ideal: 480 }, frameRate: { ideal: 15 } } });
-        remoteStream = new MediaStream();
-        document.getElementById("localVideo").srcObject = localStream; document.getElementById("remoteVideo").srcObject = remoteStream;
-        document.getElementById("chat-container-wrapper").style.height = "85vh"; document.getElementById("chat-box").style.display = "none"; document.getElementById("input-area").style.display = "none"; document.getElementById("video-container").style.height = "100%"; document.getElementById("video-container").style.display = "block";
-      } catch (err) { alert("Call Error: " + err.message); throw err; }
+        localStream = await navigator.mediaDevices.getUserMedia({
+          audio: true,
+          video: { facingMode: currentFacingMode, width: { ideal: 480 }, frameRate: { ideal: 15 } }
+        });
+      } catch (err) {
+        if (err.name === "NotFoundError" || err.name === "DevicesNotFoundError") {
+          localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } else {
+          alert("Call Error: " + err.message);
+          throw err;
+        }
+      }
+
+      remoteStream = new MediaStream();
+      document.getElementById("localVideo").srcObject = localStream;
+      document.getElementById("remoteVideo").srcObject = remoteStream;
+      document.getElementById("chat-box").style.display = "none";
+      document.getElementById("input-area").style.display = "none";
+      const videoBox = document.getElementById("video-container");
+      videoBox.style.flex = "1";
+      videoBox.style.height = "100%";
+      videoBox.style.marginBottom = "0";
+      videoBox.style.display = "block";
+    }
+
+    function detachCallSignalingListeners() {
+      if (callAnswerRef && callAnswerCallback) {
+        callAnswerRef.off("value", callAnswerCallback);
+      }
+      if (remoteCandidatesRef && remoteCandidatesCallback) {
+        remoteCandidatesRef.off("child_added", remoteCandidatesCallback);
+      }
+      callAnswerRef = null;
+      callAnswerCallback = null;
+      remoteCandidatesRef = null;
+      remoteCandidatesCallback = null;
+      pendingIceCandidates = [];
+    }
+
+    async function flushPendingIceCandidates() {
+      if (!pc || !pc.remoteDescription) return;
+      while (pendingIceCandidates.length > 0) {
+        const cand = pendingIceCandidates.shift();
+        try {
+          await pc.addIceCandidate(new RTCIceCandidate(cand));
+        } catch (e) {}
+      }
     }
 
     async function createPeerConnection(callDoc) {
       pc = new RTCPeerConnection(servers);
-      localStream.getTracks().forEach(function(track) { pc.addTrack(track, localStream); });
-      pc.ontrack = function(event) { document.getElementById("remoteVideo").srcObject = event.streams[0]; };
-      pc.onicecandidate = function(event) { if (event.candidate) { const collection = isCaller ? 'offerCandidates' : 'answerCandidates'; callDoc.child(collection).push(event.candidate.toJSON()); } };
+      localStream.getTracks().forEach(function(track) {
+        pc.addTrack(track, localStream);
+      });
+      pc.ontrack = function(event) {
+        const remoteEl = document.getElementById("remoteVideo");
+        if (event.streams && event.streams[0]) {
+          remoteEl.srcObject = event.streams[0];
+        } else {
+          remoteStream.addTrack(event.track);
+          remoteEl.srcObject = remoteStream;
+        }
+        remoteEl.play().catch(function() {});
+      };
+      pc.onicecandidate = function(event) {
+        if (event.candidate) {
+          const collection = isCaller ? "offerCandidates" : "answerCandidates";
+          callDoc.child(collection).push(event.candidate.toJSON());
+        }
+      };
     }
 
     async function startCall() {
-      isCaller = true; await setupMedia(); const callDoc = db.ref('rooms/' + currentRoom + '/call'); await createPeerConnection(callDoc);
-      const offerDescription = await pc.createOffer(); await pc.setLocalDescription(offerDescription);
-      await callDoc.set({ offer: { sdp: offerDescription.sdp, type: offerDescription.type }, caller: currentUser });
-      callDoc.on('value', function(snapshot) { const data = snapshot.val(); if (pc && !pc.currentRemoteDescription && data && data.answer) { pc.setRemoteDescription(new RTCSessionDescription(data.answer)); } });
-      callDoc.child('answerCandidates').on('child_added', function(snapshot) { try { pc.addIceCandidate(new RTCIceCandidate(snapshot.val())); } catch(e) {} });
+      if (isSpying || pc) return;
+      isCaller = true;
+      detachCallSignalingListeners();
+      try {
+        await setupMedia();
+        const callDoc = db.ref("rooms/" + currentRoom + "/call");
+        await callDoc.remove();
+        await createPeerConnection(callDoc);
+
+        const offerDescription = await pc.createOffer();
+        await pc.setLocalDescription(offerDescription);
+        await callDoc.set({
+          offer: { sdp: offerDescription.sdp, type: offerDescription.type },
+          caller: currentUser
+        });
+
+        callAnswerRef = callDoc;
+        callAnswerCallback = callDoc.on("value", async function(snapshot) {
+          const data = snapshot.val();
+          if (pc && !pc.currentRemoteDescription && data && data.answer) {
+            try {
+              await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
+              await flushPendingIceCandidates();
+            } catch (e) {}
+          }
+        });
+
+        remoteCandidatesRef = callDoc.child("answerCandidates");
+        remoteCandidatesCallback = remoteCandidatesRef.on("child_added", function(snapshot) {
+          const cand = snapshot.val();
+          if (!cand || !pc) return;
+          if (pc.remoteDescription) {
+            pc.addIceCandidate(new RTCIceCandidate(cand)).catch(function() {});
+          } else {
+            pendingIceCandidates.push(cand);
+          }
+        });
+      } catch (err) {
+        endCall(true);
+      }
     }
 
     function listenForCalls() {
-      callListener = db.ref('rooms/' + currentRoom + '/call').on('value', function(snapshot) {
+      callRef = db.ref("rooms/" + currentRoom + "/call");
+      callCallback = callRef.on("value", function(snapshot) {
         const data = snapshot.val();
         if (data && data.offer && data.caller !== currentUser && !pc) {
           document.getElementById("incoming-modal").style.display = "flex";
         }
-        if (!data && pc) { endCall(false); }
+        if (!data) {
+          document.getElementById("incoming-modal").style.display = "none";
+          if (pc) endCall(false);
+        }
       });
     }
 
     async function answerCall() {
-      isCaller = false; document.getElementById("incoming-modal").style.display = "none"; await setupMedia();
-      const callDoc = db.ref('rooms/' + currentRoom + '/call'); await createPeerConnection(callDoc);
-      const callData = (await callDoc.get()).val(); await pc.setRemoteDescription(new RTCSessionDescription(callData.offer));
-      const answerDescription = await pc.createAnswer(); await pc.setLocalDescription(answerDescription);
-      await callDoc.update({ answer: { sdp: answerDescription.sdp, type: answerDescription.type } });
-      callDoc.child('offerCandidates').on('child_added', function(snapshot) { try { pc.addIceCandidate(new RTCIceCandidate(snapshot.val())); } catch(e) {} });
+      if (isSpying || pc) return;
+      isCaller = false;
+      detachCallSignalingListeners();
+      document.getElementById("incoming-modal").style.display = "none";
+
+      try {
+        const callDoc = db.ref("rooms/" + currentRoom + "/call");
+        const callData = (await callDoc.once("value")).val();
+        if (!callData || !callData.offer) {
+          endCall(false);
+          return;
+        }
+
+        await setupMedia();
+        await createPeerConnection(callDoc);
+        await pc.setRemoteDescription(new RTCSessionDescription(callData.offer));
+        await flushPendingIceCandidates();
+
+        const answerDescription = await pc.createAnswer();
+        await pc.setLocalDescription(answerDescription);
+        await callDoc.update({
+          answer: { sdp: answerDescription.sdp, type: answerDescription.type }
+        });
+
+        remoteCandidatesRef = callDoc.child("offerCandidates");
+        remoteCandidatesCallback = remoteCandidatesRef.on("child_added", function(snapshot) {
+          const cand = snapshot.val();
+          if (!cand || !pc) return;
+          if (pc.remoteDescription) {
+            pc.addIceCandidate(new RTCIceCandidate(cand)).catch(function() {});
+          } else {
+            pendingIceCandidates.push(cand);
+          }
+        });
+      } catch (err) {
+        endCall(true);
+      }
     }
 
     function endCall(triggerDelete) {
-      document.getElementById("incoming-modal").style.display = "none"; document.getElementById("video-container").style.display = "none";
-      document.getElementById("chat-container-wrapper").style.height = "75vh"; document.getElementById("chat-box").style.display = "flex"; document.getElementById("input-area").style.display = "flex";
-      if (pc) { pc.close(); pc = null; }
-      if (localStream) { localStream.getTracks().forEach(function(track) { track.stop(); }); localStream = null; }
-      if (triggerDelete) db.ref('rooms/' + currentRoom + '/call').remove();
+      detachCallSignalingListeners();
+
+      document.getElementById("incoming-modal").style.display = "none";
+      document.getElementById("video-container").style.display = "none";
+      document.getElementById("chat-box").style.display = "flex";
+      document.getElementById("input-area").style.display = isSpying ? "none" : "flex";
+
+      isMicOff = false;
+      isCamOff = false;
+      isDeafened = false;
+      isLocalPreviewHidden = false;
+      controlsVisible = true;
+      isChatVisibleInCall = false;
+
+      document.getElementById("call-controls").style.display = "flex";
+      document.getElementById("localVideo").style.display = "block";
+      document.getElementById("remoteVideo").muted = false;
+      document.getElementById("remoteVideo").srcObject = null;
+      document.getElementById("localVideo").srcObject = null;
+      ["mic-btn", "cam-btn", "deafen-btn", "chat-btn", "preview-btn"].forEach(function(id) {
+        document.getElementById(id).classList.remove("off");
+      });
+
+      if (pc) {
+        pc.close();
+        pc = null;
+      }
+      if (localStream) {
+        localStream.getTracks().forEach(function(track) { track.stop(); });
+        localStream = null;
+      }
+      remoteStream = null;
+
+      if (triggerDelete && currentRoom) {
+        db.ref("rooms/" + currentRoom + "/call").remove();
+      }
     }
-    
-    function nukeChat() { 
-      if (confirm("Delete everything in this room?")) { 
-        db.ref("rooms/" + currentRoom + "/messages").remove(); 
+
+    function nukeChat() {
+      if (!currentRoom) return;
+      if (confirm("Delete everything in this room?")) {
+        db.ref("rooms/" + currentRoom + "/messages").remove();
         document.getElementById("chat-box").innerHTML = "";
-      } 
+      }
     }
   </script>
 </body>
