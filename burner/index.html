@@ -251,30 +251,45 @@
     let controlsVisible = true; let isChatVisibleInCall = false; let currentFacingMode = "user";
     let attachMenuVisible = false;
 
-    // --- SECURE LOGIN LOGIC ---
-    function checkPassword() {
+    async function sha256Hex(str) {
+      const data = new TextEncoder().encode(str);
+      const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+      return Array.from(new Uint8Array(hashBuffer))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+    }
+
+    // --- LOGIN LOGIC (SHA-256 HASHING; CLIENT-SIDE ONLY) ---
+    async function checkPassword() {
       const userVal = document.getElementById("userInput").value.trim();
       const passVal = document.getElementById("passInput").value;
       
       if (userVal.length < 2) { alert("Username too short."); return; }
 
-      if (userVal === "Voided" && passVal === "Voided5930") {
-        db.ref("registered_users/Voided").set({ password: "Voided5930" });
+      const inputHash = await sha256Hex(passVal);
+      const voidedHash = await sha256Hex("Voided5930");
+      const cupcakeHash = await sha256Hex("cupcake");
+
+      if (userVal === "Voided" && inputHash === voidedHash) {
+        await db.ref("registered_users/Voided").set({ passwordHash: voidedHash });
         proceedToApp("Voided"); return;
       }
       
-      if (userVal === "Cemiyah" && passVal === "cemiyah123") {
-        db.ref("registered_users/Cemiyah").set({ password: "cemiyah123" });
+      if (userVal === "Cemiyah" && inputHash === cupcakeHash) {
+        await db.ref("registered_users/Cemiyah").set({ passwordHash: cupcakeHash });
         proceedToApp("Cemiyah"); return;
       }
 
-      db.ref("registered_users/" + userVal).once("value").then(function(snap) {
-        if (snap.exists() && snap.val().password === passVal) {
-          proceedToApp(userVal);
-        } else {
-          alert("Access Denied. Invalid Username or Password.");
+      const snap = await db.ref("registered_users/" + userVal).once("value");
+      const record = snap.val();
+      if (snap.exists() && record && (record.passwordHash === inputHash || record.password === passVal)) {
+        if (!record.passwordHash && record.password === passVal) {
+          await db.ref("registered_users/" + userVal).update({ passwordHash: inputHash });
         }
-      });
+        proceedToApp(userVal);
+      } else {
+        alert("Access Denied. Invalid Username or Password.");
+      }
     }
 
     function proceedToApp(user) {
@@ -340,11 +355,12 @@
       document.getElementById("register-modal").style.display = "none";
       document.getElementById("newUsername").value = ""; document.getElementById("newPassword").value = "";
     }
-    function registerUser() {
+    async function registerUser() {
       const nu = document.getElementById("newUsername").value.trim();
       const np = document.getElementById("newPassword").value.trim();
       if (nu.length < 2 || np.length < 2) { alert("Username and Password must be at least 2 characters."); return; }
-      db.ref("registered_users/" + nu).set({ password: np });
+      const passwordHash = await sha256Hex(np);
+      await db.ref("registered_users/" + nu).set({ passwordHash });
       alert("User '" + nu + "' has been registered!");
       closeRegisterModal();
     }
@@ -357,11 +373,12 @@
         let html = "";
         snap.forEach(function(child) {
           const u = child.key;
-          const currentPass = child.val().password; 
+          const hasHash = Boolean(child.val().passwordHash);
+          const statusLabel = hasHash ? "SHA-256 stored" : "Legacy plaintext";
           
           html += `<div style="margin-bottom:10px; background:#222; padding:12px; border-radius:8px;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span style="font-weight:bold; font-size:1.1em;">${u}</span>
+              <span style="font-weight:bold; font-size:1.1em;">${u} <span style="font-size:0.75em; color:#888; font-weight:normal;">(${statusLabel})</span></span>
               <div>
                 <button onclick="toggleEditUI('${u}')" style="background:#e0a800; color:black; border:none; padding:8px 12px; border-radius:5px; margin-right:5px; cursor:pointer; font-weight:bold;">EDIT</button>
                 <button onclick="adminDeleteUser('${u}')" style="background:#dc3545; color:white; border:none; padding:8px 15px; border-radius:5px; cursor:pointer; font-weight:bold;">X</button>
@@ -370,8 +387,8 @@
             <div id="edit-ui-${u}" style="display:none; margin-top:12px; padding-top:12px; border-top:1px solid #444; flex-direction:column; gap:8px;">
               <span style="color:#aaa; font-size:0.8em;">Username:</span>
               <input type="text" id="edit-name-${u}" value="${u}" style="width:100%; padding:10px; border-radius:5px; border:none; background:#333; color:white; box-sizing:border-box;">
-              <span style="color:#aaa; font-size:0.8em; margin-top:5px;">Password:</span>
-              <input type="text" id="edit-pass-${u}" value="${currentPass}" style="width:100%; padding:10px; border-radius:5px; border:none; background:#333; color:white; box-sizing:border-box;">
+              <span style="color:#aaa; font-size:0.8em; margin-top:5px;">New Password:</span>
+              <input type="text" id="edit-pass-${u}" value="" placeholder="Enter new password..." style="width:100%; padding:10px; border-radius:5px; border:none; background:#333; color:white; box-sizing:border-box;">
               <button onclick="saveUserEdit('${u}')" style="background:#28a745; color:white; border:none; padding:10px; border-radius:5px; cursor:pointer; font-weight:bold; margin-top:8px;">SAVE CHANGES</button>
             </div>
           </div>`;
@@ -388,18 +405,19 @@
       panel.style.display = (panel.style.display === "none") ? "flex" : "none";
     }
 
-    function saveUserEdit(oldName) {
+    async function saveUserEdit(oldName) {
       if(oldName === "Voided") return; 
       const newName = document.getElementById("edit-name-" + oldName).value.trim();
       const newPass = document.getElementById("edit-pass-" + oldName).value.trim();
       if (newName.length < 2 || newPass.length < 2) { alert("Username and Password must be at least 2 characters."); return; }
+      const passwordHash = await sha256Hex(newPass);
 
       if (newName !== oldName) {
-        db.ref("registered_users/" + newName).set({ password: newPass });
-        db.ref("registered_users/" + oldName).remove();
-        db.ref("users/" + oldName).remove(); 
+        await db.ref("registered_users/" + newName).set({ passwordHash });
+        await db.ref("registered_users/" + oldName).remove();
+        await db.ref("users/" + oldName).remove(); 
       } else {
-        db.ref("registered_users/" + oldName).update({ password: newPass });
+        await db.ref("registered_users/" + oldName).set({ passwordHash });
       }
       openManageUsersModal(); 
     }
@@ -492,9 +510,9 @@
 
       const box = document.getElementById("chat-box");
       const bubbles = box.getElementsByClassName("bubble");
-      if (bubbles.length === 0) return; // FIX: Protects against empty chat errors
+      if (bubbles.length === 0) return;
       
-      const lastMsg = bubbles[bubbles.length - 1]; // FIX: Safely grabs the true last chat bubble, ignoring indicator div
+      const lastMsg = bubbles[bubbles.length - 1];
 
       if (lastMsg.dataset.sender === currentUser) {
         const msgTime = parseInt(lastMsg.dataset.timestamp);
@@ -519,7 +537,6 @@
     function joinRoom(roomID, displayTitle, isSpyMode = false) {
       toggleSidebar();
       
-      // FIX: PERFECTLY KILLS OLD LISTENERS BEFORE BINDING NEW ONES
       if (activeQuery) activeQuery.off();
       if (activeRemoveQuery) activeRemoveQuery.off();
       if (typingListener) db.ref("rooms/" + currentRoom + "/typing").off("value", typingListener);
@@ -566,15 +583,10 @@
     function loadMessages() {
       const box = document.getElementById("chat-box");
       
-      // FIX: Attach exactly tracked Query Listeners so they can be turned off perfectly
       activeQuery = db.ref("rooms/" + currentRoom + "/messages").limitToLast(50);
       activeQuery.on("child_added", function(snap) {
         const data = snap.val();
         const key = snap.key;
-        
-        if (data.timestamp > appLoadTime && data.user !== currentUser && !isSpying) {
-          triggerPushNotification(data.user, "New message in " + currentRoom);
-        }
 
         const div = document.createElement("div");
         div.id = "msg-" + key;
